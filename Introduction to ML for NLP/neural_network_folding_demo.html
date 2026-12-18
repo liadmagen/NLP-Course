@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="An interactive 3D demonstration of how a neural network folds a plane so a linear boundary can separate two classes.">
+  <title>Folding Space · Neural Network Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #080b12;
+      color: #e7edf7;
+      font-synthesis: none;
+      --muted: #94a3b8;
+      --faint: #64748b;
+      --line: rgba(148, 163, 184, 0.15);
+      --panel: rgba(15, 22, 35, 0.88);
+      --mint: #5eead4;
+      --blue: #60a5fa;
+      --orange: #fb923c;
+      --gold: #fde047;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% -10%, rgba(45, 212, 191, 0.11), transparent 34rem),
+        radial-gradient(circle at 92% 12%, rgba(96, 165, 250, 0.09), transparent 32rem),
+        #080b12;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 3px;
+    }
+
+    .page-shell {
+      width: min(1460px, 100%);
+      margin: 0 auto;
+      padding: 46px 30px 26px;
+    }
+
+    .hero {
+      max-width: 900px;
+      margin-bottom: 30px;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 17px;
+      color: #a7b4c8;
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 16px rgba(94, 234, 212, 0.8);
+    }
+
+    h1 {
+      max-width: 850px;
+      margin: 0;
+      font-size: clamp(2.55rem, 5.4vw, 4.8rem);
+      font-weight: 760;
+      letter-spacing: -0.055em;
+      line-height: 0.99;
+    }
+
+    h1 span {
+      color: var(--mint);
+    }
+
+    .hero p {
+      max-width: 720px;
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-size: clamp(1rem, 1.5vw, 1.13rem);
+      line-height: 1.7;
+    }
+
+    .demo-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(18px);
+    }
+
+    .visual-column {
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .canvas-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stage-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: 12px;
+      background: rgba(5, 9, 17, 0.72);
+    }
+
+    .stage-button,
+    .reset-button,
+    .secondary-button {
+      border: 0;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .stage-button {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: transparent;
+      color: #7f8da3;
+      font-size: 0.76rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .stage-button span {
+      color: #53627a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.65rem;
+    }
+
+    .stage-button:hover {
+      color: #dbe7f5;
+      background: rgba(148, 163, 184, 0.07);
+    }
+
+    .stage-button.active {
+      background: #1a2939;
+      color: #ecf8f6;
+      box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.12);
+    }
+
+    .stage-button.active span {
+      color: var(--mint);
+    }
+
+    .reset-button {
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: transparent;
+      color: #8f9db2;
+      font-size: 0.74rem;
+      white-space: nowrap;
+    }
+
+    .reset-button:hover,
+    .secondary-button:hover {
+      border-color: rgba(94, 234, 212, 0.35);
+      color: #d9fffa;
+      background: rgba(94, 234, 212, 0.06);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: clamp(430px, 47vw, 620px);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: 17px;
+      background:
+        radial-gradient(circle at 50% 43%, rgba(45, 64, 88, 0.28), transparent 58%),
+        linear-gradient(180deg, rgba(7, 12, 22, 0.35), rgba(5, 9, 16, 0.8));
+    }
+
+    .canvas-wrap::after {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      content: "";
+      box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.22);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas.dragging {
+      cursor: grabbing;
+    }
+
+    .canvas-badge {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      z-index: 1;
+      padding: 7px 9px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 7px;
+      background: rgba(7, 12, 21, 0.72);
+      color: #9aabc0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.09em;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+
+    .axis-hint {
+      position: absolute;
+      right: 15px;
+      bottom: 13px;
+      z-index: 1;
+      color: #5f6f85;
+      font-size: 0.67rem;
+      pointer-events: none;
+    }
+
+    .axis-hint span {
+      padding: 0 5px;
+      color: #3f4c60;
+    }
+
+    .playback {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 17px 3px 1px;
+    }
+
+    .play-button {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-width: 142px;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--mint);
+      color: #08201d;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 7px 24px rgba(94, 234, 212, 0.14);
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .play-button:hover {
+      transform: translateY(-1px);
+      background: #8bf5e3;
+    }
+
+    .play-icon {
+      width: 12px;
+      font-size: 0.72rem;
+      text-align: center;
+    }
+
+    .scrubber {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .scrubber-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      color: #7f8da3;
+      font-size: 0.68rem;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .scrubber-labels output {
+      color: #b8c6d8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 5px 0;
+      border-radius: 999px;
+      appearance: none;
+      background: linear-gradient(to right, var(--mint) 0%, var(--mint) var(--range-progress, 0%), #29364a var(--range-progress, 0%), #29364a 100%);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 15px;
+      height: 15px;
+      border: 3px solid #d9fffa;
+      border-radius: 50%;
+      appearance: none;
+      background: #168f80;
+      box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.1);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 10px;
+      height: 10px;
+      border: 3px solid #d9fffa;
+      border-radius: 50%;
+      background: #168f80;
+      box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.1);
+    }
+
+    .explanation {
+      display: flex;
+      flex-direction: column;
+      padding: 29px 26px 24px;
+      border-left: 1px solid var(--line);
+      background: rgba(10, 16, 27, 0.56);
+    }
+
+    .step-kicker,
+    .equation-header {
+      color: var(--mint);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+    }
+
+    .explanation h2 {
+      margin: 13px 0 12px;
+      font-size: 1.48rem;
+      letter-spacing: -0.035em;
+      line-height: 1.16;
+    }
+
+    .step-description {
+      min-height: 108px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.65;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin: 20px 0;
+      color: #b7c3d3;
+      font-size: 0.72rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .dot-swatch.blue {
+      background: var(--blue);
+      color: var(--blue);
+    }
+
+    .dot-swatch.orange {
+      background: var(--orange);
+      color: var(--orange);
+    }
+
+    .equation-card {
+      padding: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 12px;
+      background: rgba(4, 9, 17, 0.55);
+    }
+
+    .equation-header {
+      margin-bottom: 12px;
+      color: #6f8098;
+      font-size: 0.58rem;
+    }
+
+    .equation {
+      margin: 5px 0;
+      color: #d8e5f2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+    }
+
+    .equation-divider {
+      height: 1px;
+      margin: 12px 0 10px;
+      background: var(--line);
+    }
+
+    .equation-note {
+      color: #8fa1b8;
+      font-size: 0.7rem;
+      line-height: 1.5;
+    }
+
+    .accuracy-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 17px 1px 9px;
+      color: #7f8da3;
+      font-size: 0.72rem;
+    }
+
+    .accuracy-row strong {
+      color: #c9d6e5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+    }
+
+    .toggle-list {
+      border-top: 1px solid var(--line);
+    }
+
+    .toggle-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 43px;
+      border-bottom: 1px solid var(--line);
+      color: #aab8ca;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .toggle-row small {
+      margin-left: 5px;
+      color: #5f6f85;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.65rem;
+    }
+
+    .toggle-row input {
+      position: absolute;
+      right: 0;
+      width: 32px;
+      height: 20px;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 31px;
+      height: 18px;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      background: #1d2737;
+      transition: background 160ms ease, border-color 160ms ease;
+      pointer-events: none;
+    }
+
+    .switch::after {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #718096;
+      content: "";
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .toggle-row input:checked + .switch {
+      border-color: rgba(94, 234, 212, 0.45);
+      background: rgba(94, 234, 212, 0.17);
+    }
+
+    .toggle-row input:checked + .switch::after {
+      transform: translateX(13px);
+      background: var(--mint);
+    }
+
+    .toggle-row input:focus-visible + .switch {
+      outline: 2px solid var(--mint);
+      outline-offset: 3px;
+    }
+
+    .secondary-button {
+      width: 100%;
+      margin-top: auto;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: transparent;
+      color: #8f9db2;
+      font-size: 0.74rem;
+      transform: translateY(14px);
+    }
+
+    .notes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .note {
+      padding: 20px 22px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(13, 20, 32, 0.62);
+    }
+
+    .note-number {
+      color: var(--mint);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.63rem;
+    }
+
+    .note h3 {
+      margin: 9px 0 7px;
+      font-size: 0.92rem;
+    }
+
+    .note p {
+      margin: 0;
+      color: #7f8da3;
+      font-size: 0.76rem;
+      line-height: 1.6;
+    }
+
+    .math-details {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(13, 20, 32, 0.5);
+    }
+
+    .math-details summary {
+      padding: 17px 21px;
+      color: #aab8ca;
+      font-size: 0.8rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .math-content {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px;
+      padding: 2px 22px 21px;
+      color: #8492a8;
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+
+    .math-content p {
+      margin: 0;
+    }
+
+    .math-content code {
+      color: #d7e5f2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 4px 0;
+      color: #536177;
+      font-size: 0.66rem;
+    }
+
+    @media (max-width: 1080px) {
+      .demo-card {
+        grid-template-columns: 1fr;
+      }
+
+      .canvas-wrap {
+        height: min(620px, 65vw);
+        min-height: 430px;
+      }
+
+      .explanation {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 26px;
+        border-top: 1px solid var(--line);
+        border-left: 0;
+      }
+
+      .step-kicker,
+      .explanation h2,
+      .step-description,
+      .legend {
+        grid-column: 1;
+      }
+
+      .equation-card,
+      .accuracy-row,
+      .toggle-list,
+      .secondary-button {
+        grid-column: 2;
+      }
+
+      .equation-card {
+        grid-row: 1 / span 2;
+      }
+
+      .accuracy-row {
+        grid-row: 3;
+      }
+
+      .toggle-list {
+        grid-row: 4 / span 2;
+      }
+
+      .secondary-button {
+        grid-row: 6;
+        align-self: end;
+        transform: none;
+      }
+
+      .step-description {
+        min-height: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .page-shell {
+        padding: 30px 13px 20px;
+      }
+
+      .hero {
+        padding: 0 7px;
+      }
+
+      .demo-card {
+        border-radius: 18px;
+      }
+
+      .visual-column {
+        padding: 10px;
+      }
+
+      .canvas-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .stage-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .stage-button {
+        justify-content: center;
+        padding: 9px 5px;
+        font-size: 0.67rem;
+      }
+
+      .reset-button {
+        align-self: flex-end;
+      }
+
+      .canvas-wrap {
+        height: 440px;
+        min-height: 0;
+      }
+
+      .playback {
+        gap: 13px;
+      }
+
+      .play-button {
+        min-width: 124px;
+        padding: 11px 12px;
+      }
+
+      .explanation {
+        display: flex;
+        padding: 25px 21px 21px;
+      }
+
+      .step-description {
+        min-height: 0;
+      }
+
+      .secondary-button {
+        margin-top: 18px;
+      }
+
+      .notes,
+      .math-content {
+        grid-template-columns: 1fr;
+      }
+
+      .axis-hint {
+        right: 11px;
+        bottom: 10px;
+        font-size: 0.6rem;
+      }
+
+      footer {
+        flex-direction: column;
+        gap: 6px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="eyebrow"><span class="eyebrow-dot"></span>Interactive neural networks</div>
+      <h1>How neural networks <span>fold space.</span></h1>
+      <p>Watch a flat, inseparable dataset become linearly separable. A tiny neural network learns to bend the plane; its final layer then separates the folded space with one simple plane.</p>
+    </header>
+
+    <main>
+      <section class="demo-card" aria-label="Interactive neural network folding demonstration">
+        <div class="visual-column">
+          <div class="canvas-toolbar">
+            <div class="stage-tabs" role="group" aria-label="Animation stage">
+              <button class="stage-button active" type="button" data-stage="0" aria-pressed="true"><span>01</span>Input space</button>
+              <button class="stage-button" type="button" data-stage="1" aria-pressed="false"><span>02</span>Fold space</button>
+              <button class="stage-button" type="button" data-stage="2" aria-pressed="false"><span>03</span>Separate</button>
+            </div>
+            <button class="reset-button" id="reset-view" type="button" title="Reset camera (R)">Reset view</button>
+          </div>
+
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="scene" role="img" aria-label="A rotatable 3D surface. Blue and orange dots begin on a flat plane, then fold above and below a translucent decision plane.">
+              Your browser needs Canvas support to display this demonstration.
+            </canvas>
+            <div class="canvas-badge" id="view-badge">ORIGINAL SPACE · 2D</div>
+            <div class="axis-hint">Drag to orbit<span>·</span>Scroll to zoom</div>
+          </div>
+
+          <div class="playback">
+            <button class="play-button" id="play" type="button" aria-label="Play folding animation">
+              <span class="play-icon" id="play-icon" aria-hidden="true">▶</span>
+              <span id="play-label">Play folding</span>
+            </button>
+            <div class="scrubber">
+              <div class="scrubber-labels">
+                <label for="fold">Folding</label>
+                <output id="fold-value" for="fold">0%</output>
+              </div>
+              <input id="fold" type="range" min="0" max="1000" value="0" step="1" aria-label="Folding amount" aria-valuetext="0 percent folded">
+            </div>
+          </div>
+        </div>
+
+        <aside class="explanation">
+          <div class="step-kicker" id="step-kicker">STEP 01 · INPUT SPACE</div>
+          <h2 id="step-title">No straight line can separate these dots.</h2>
+          <p class="step-description" id="step-description">Blue and orange groups alternate in an XOR pattern. Any linear boundary in the original 2D plane will misclassify some points.</p>
+
+          <div class="legend" aria-label="Class legend">
+            <span class="legend-item"><i class="dot-swatch blue"></i>Blue · f(x) &gt; 0</span>
+            <span class="legend-item"><i class="dot-swatch orange"></i>Orange · f(x) &lt; 0</span>
+          </div>
+
+          <div class="equation-card">
+            <div class="equation-header">THE NETWORK’S SCORE</div>
+            <div class="equation">h = tanh(Wx + b)</div>
+            <div class="equation">f(x) = w₂h + b₂</div>
+            <div class="equation-divider"></div>
+            <div class="equation-note" id="equation-note">Height represents f(x). Its sign determines which side of the plane each point occupies.</div>
+          </div>
+
+          <div class="accuracy-row">
+            <span>Classification accuracy</span>
+            <strong id="accuracy" aria-live="polite">100%</strong>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>Linear plane <small>z = 0</small></span>
+              <input id="show-plane" type="checkbox" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row">
+              <span>Boundary intersection</span>
+              <input id="show-boundary" type="checkbox" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row">
+              <span>Auto-rotate</span>
+              <input id="auto-rotate" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <button class="secondary-button" id="resample" type="button">↻ &nbsp;Resample dots</button>
+        </aside>
+      </section>
+
+      <section class="notes" aria-label="Explanation summary">
+        <article class="note">
+          <span class="note-number">01 / START FLAT</span>
+          <h3>The input is not linearly separable</h3>
+          <p>Each dot has only two coordinates, x₁ and x₂. No single straight line can put all blue dots on one side and all orange dots on the other.</p>
+        </article>
+        <article class="note">
+          <span class="note-number">02 / LEARN A TRANSFORMATION</span>
+          <h3>Hidden units fold the space</h3>
+          <p>The network assigns every location a score. Visualizing that score as height reveals a curved 3D surface instead of the original flat plane.</p>
+        </article>
+        <article class="note">
+          <span class="note-number">03 / SEPARATE WITH A PLANE</span>
+          <h3>Linear again in the new space</h3>
+          <p>The plane z = 0 separates the classes. Its gold intersection with the surface becomes a nonlinear boundary when projected back to 2D.</p>
+        </article>
+      </section>
+
+      <details class="math-details">
+        <summary>What is the network actually computing?</summary>
+        <div class="math-content">
+          <p>This demo uses a pretrained <code>2 → 4 → 1</code> network. Four hidden units compute <code>hⱼ = tanh(wⱼ·x + bⱼ)</code>. The output neuron computes the real-valued score <code>f(x) = Σ vⱼhⱼ + c</code>; blue has a positive score and orange a negative score.</p>
+          <p>For display, height is <code>z = fold × tanh(0.45f(x))</code>. The outer tanh only compresses large scores to keep the scene readable—it never changes their sign. Therefore <code>z = 0</code> is exactly the network’s decision boundary <code>f(x) = 0</code>.</p>
+        </div>
+      </details>
+    </main>
+
+    <footer>
+      <span>Plain HTML, CSS &amp; JavaScript · No libraries · Works offline</span>
+      <span>Space: play / pause &nbsp;·&nbsp; R: reset view</span>
+    </footer>
+  </div>
+
+  <noscript>This interactive demonstration requires JavaScript.</noscript>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("scene");
+      const wrap = document.getElementById("canvas-wrap");
+      const ctx = canvas.getContext("2d");
+      const foldInput = document.getElementById("fold");
+      const foldValue = document.getElementById("fold-value");
+      const playButton = document.getElementById("play");
+      const playLabel = document.getElementById("play-label");
+      const playIcon = document.getElementById("play-icon");
+      const viewBadge = document.getElementById("view-badge");
+      const stepKicker = document.getElementById("step-kicker");
+      const stepTitle = document.getElementById("step-title");
+      const stepDescription = document.getElementById("step-description");
+      const equationNote = document.getElementById("equation-note");
+      const accuracyOutput = document.getElementById("accuracy");
+      const planeToggle = document.getElementById("show-plane");
+      const boundaryToggle = document.getElementById("show-boundary");
+      const rotateToggle = document.getElementById("auto-rotate");
+      const stageButtons = Array.from(document.querySelectorAll(".stage-button"));
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const params = new Float64Array([
+        -3.0422008539030103, -3.3502090486305116,
+        -2.6166789019514853, 3.9883917729069562,
+        3.9721020220666814, -4.201726413927277,
+        4.3847000282464865, -3.0703375204577616,
+        -2.520386669917143, 1.7054448763484549,
+        -2.5179285009207377, 1.9139469757676293,
+        3.6763742655538474, 3.451447569425258,
+        -4.0262940864787895, 7.12890200718883,
+        -3.7789438502482615
+      ]);
+
+      const steps = [
+        {
+          kicker: "STEP 01 · INPUT SPACE",
+          title: "No straight line can separate these dots.",
+          description: "Blue and orange groups alternate in an XOR pattern. Any linear boundary in the original 2D plane will misclassify some points."
+        },
+        {
+          kicker: "STEP 02 · LEARNED FOLDING",
+          title: "The network bends the plane.",
+          description: "Four tanh hidden units transform each input into a learned score. We use that score as height, so the flat plane becomes a 3D surface."
+        },
+        {
+          kicker: "STEP 03 · LINEAR SEPARATION",
+          title: "One plane now separates everything.",
+          description: "Blue points lie above z = 0 and orange points below it. The final neuron is linear in this folded space; projecting the intersection back gives the nonlinear boundary."
+        }
+      ];
+
+      const state = {
+        fold: 0,
+        yaw: -0.72,
+        pitch: 0.72,
+        zoom: 1,
+        distance: 4.4,
+        playing: false,
+        animation: null,
+        autoRotate: false,
+        drag: null,
+        lastTime: performance.now()
+      };
+
+      const view = { width: 0, height: 0, dpr: 1 };
+      const domain = 1.28;
+      const gridSize = 28;
+      let dataSeed = 42;
+      let data = [];
+      let currentStep = -1;
+      let userInteracted = false;
+
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const smoothstep = (min, max, value) => {
+        const t = clamp((value - min) / (max - min), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+      function createRandom(seed) {
+        let value = seed >>> 0;
+        return () => {
+          value = (value * 1664525 + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
+      }
+
+      function score(x, y) {
+        const hidden = new Float64Array(4);
+        for (let j = 0; j < 4; j++) {
+          hidden[j] = Math.tanh(params[j * 2] * x + params[j * 2 + 1] * y + params[8 + j]);
+        }
+        let output = params[16];
+        for (let j = 0; j < 4; j++) output += params[12 + j] * hidden[j];
+        return output;
+      }
+
+      function makeData(seed) {
+        const random = createRandom(seed);
+        const gaussian = () => Math.sqrt(-2 * Math.log(Math.max(random(), 1e-9))) * Math.cos(2 * Math.PI * random());
+        const points = [];
+        for (const x of [-0.58, 0.58]) {
+          for (const y of [-0.58, 0.58]) {
+            const label = x * y > 0 ? 1 : 0;
+            for (let i = 0; i < 26; i++) {
+              const px = x + gaussian() * 0.11;
+              const py = y + gaussian() * 0.11;
+              points.push({ x: px, y: py, label, score: score(px, py) });
+            }
+          }
+        }
+        return points;
+      }
+
+      function buildGrid(size) {
+        const cells = [];
+        for (let row = 0; row <= size; row++) {
+          const y = -domain + 2 * domain * row / size;
+          const line = [];
+          for (let column = 0; column <= size; column++) {
+            const x = -domain + 2 * domain * column / size;
+            line.push({ x, y, score: score(x, y) });
+          }
+          cells.push(line);
+        }
+        return cells;
+      }
+
+      function buildContour(size) {
+        const grid = buildGrid(size);
+        const segments = [];
+        for (let row = 0; row < size; row++) {
+          for (let column = 0; column < size; column++) {
+            const corners = [grid[row][column], grid[row][column + 1], grid[row + 1][column + 1], grid[row + 1][column]];
+            const edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+            const crossings = [];
+            for (const [aIndex, bIndex] of edges) {
+              const a = corners[aIndex];
+              const b = corners[bIndex];
+              if ((a.score < 0 && b.score >= 0) || (a.score >= 0 && b.score < 0)) {
+                const t = a.score / (a.score - b.score);
+                crossings.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+              }
+            }
+            if (crossings.length === 2) segments.push([crossings[0], crossings[1]]);
+            if (crossings.length === 4) {
+              segments.push([crossings[0], crossings[1]]);
+              segments.push([crossings[2], crossings[3]]);
+            }
+          }
+        }
+        return segments;
+      }
+
+      const grid = buildGrid(gridSize);
+      const contour = buildContour(58);
+
+      function surfacePoint(x, y, value) {
+        return { x, y, z: state.fold * Math.tanh(value * 0.45) * 1.18, score: value };
+      }
+
+      function cameraBasis() {
+        const cp = Math.cos(state.pitch);
+        const sp = Math.sin(state.pitch);
+        const cy = Math.cos(state.yaw);
+        const sy = Math.sin(state.yaw);
+        return {
+          forward: { x: cp * cy, y: cp * sy, z: sp },
+          right: { x: sy, y: -cy, z: 0 },
+          up: { x: -sp * cy, y: -sp * sy, z: cp }
+        };
+      }
+
+      function project(point, basis) {
+        const depth = dot(point, basis.forward);
+        const denominator = Math.max(1.1, state.distance - depth);
+        const scale = Math.min(view.width, view.height) * 1.72 * state.zoom / denominator;
+        return {
+          x: view.width * 0.5 + dot(point, basis.right) * scale,
+          y: view.height * 0.51 - dot(point, basis.up) * scale,
+          depth,
+          scale
+        };
+      }
+
+      function pathPolygon(points) {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+        ctx.closePath();
+      }
+
+      function drawLine3D(a, b, basis, color, width = 1, dash = []) {
+        const pa = project(a, basis);
+        const pb = project(b, basis);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash(dash);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      function drawLabel(text, point, basis, color, align = "center") {
+        const p = project(point, basis);
+        ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = align;
+        ctx.textBaseline = "middle";
+        const width = ctx.measureText(text).width;
+        const left = align === "center" ? p.x - width / 2 - 7 : p.x - 7;
+        ctx.fillStyle = "rgba(6, 11, 19, 0.82)";
+        ctx.fillRect(left, p.y - 10, width + 14, 20);
+        ctx.fillStyle = color;
+        ctx.fillText(text, p.x, p.y);
+      }
+
+      function drawSurface(basis) {
+        const faces = [];
+        const light = { x: -0.35, y: -0.45, z: 0.82 };
+        for (let row = 0; row < gridSize; row++) {
+          for (let column = 0; column < gridSize; column++) {
+            const cells = [grid[row][column], grid[row][column + 1], grid[row + 1][column + 1], grid[row + 1][column]];
+            const world = cells.map(cell => surfacePoint(cell.x, cell.y, cell.score));
+            const projected = world.map(point => project(point, basis));
+            const u = { x: world[1].x - world[0].x, y: world[1].y - world[0].y, z: world[1].z - world[0].z };
+            const v = { x: world[3].x - world[0].x, y: world[3].y - world[0].y, z: world[3].z - world[0].z };
+            const normal = {
+              x: u.y * v.z - u.z * v.y,
+              y: u.z * v.x - u.x * v.z,
+              z: u.x * v.y - u.y * v.x
+            };
+            const length = Math.hypot(normal.x, normal.y, normal.z) || 1;
+            const illumination = 0.64 + 0.36 * Math.abs(dot(normal, light) / length);
+            const averageScore = cells.reduce((sum, cell) => sum + cell.score, 0) / 4;
+            const tint = averageScore >= 0 ? [37, 99, 235] : [234, 88, 12];
+            const mix = Math.abs(Math.tanh(averageScore * 0.45)) * 0.25 * state.fold;
+            const base = [25, 34, 50];
+            const rgb = base.map((channel, index) => Math.round(channel * illumination * (1 - mix) + tint[index] * mix * (0.7 + 0.3 * illumination)));
+            faces.push({
+              projected,
+              depth: projected.reduce((sum, point) => sum + point.depth, 0) / 4,
+              fill: `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
+            });
+          }
+        }
+        faces.sort((a, b) => a.depth - b.depth);
+        ctx.lineWidth = 0.65;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        for (const face of faces) {
+          pathPolygon(face.projected);
+          ctx.fillStyle = face.fill;
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      function drawPlane(basis) {
+        const alpha = planeToggle.checked ? smoothstep(0.4, 0.94, state.fold) : 0;
+        if (alpha <= 0) return;
+        const d = domain * 1.07;
+        const corners = [
+          { x: -d, y: -d, z: 0 },
+          { x: d, y: -d, z: 0 },
+          { x: d, y: d, z: 0 },
+          { x: -d, y: d, z: 0 }
+        ].map(point => project(point, basis));
+        pathPolygon(corners);
+        ctx.fillStyle = `rgba(94, 234, 212, ${alpha * 0.12})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(94, 234, 212, ${alpha * 0.65})`;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([7, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const value of [-0.64, 0, 0.64]) {
+          drawLine3D({ x: value, y: -d, z: 0 }, { x: value, y: d, z: 0 }, basis, `rgba(94, 234, 212, ${alpha * 0.13})`, 0.7);
+          drawLine3D({ x: -d, y: value, z: 0 }, { x: d, y: value, z: 0 }, basis, `rgba(94, 234, 212, ${alpha * 0.13})`, 0.7);
+        }
+        if (alpha > 0.35) drawLabel("z = 0 · linear plane", { x: d * 0.72, y: -d, z: 0 }, basis, `rgba(153, 246, 228, ${alpha})`);
+      }
+
+      function drawContour(basis) {
+        const alpha = boundaryToggle.checked ? smoothstep(0.08, 0.52, state.fold) : 0;
+        if (alpha <= 0) return;
+        ctx.beginPath();
+        for (const segment of contour) {
+          const a = project({ x: segment[0].x, y: segment[0].y, z: 0.012 }, basis);
+          const b = project({ x: segment[1].x, y: segment[1].y, z: 0.012 }, basis);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = `rgba(253, 224, 71, ${alpha * 0.16})`;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${alpha * 0.95})`;
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      }
+
+      function drawPoints(basis) {
+        const projected = data.map(point => {
+          const world = surfacePoint(point.x, point.y, point.score);
+          world.z += 0.018;
+          return { point, screen: project(world, basis) };
+        });
+        projected.sort((a, b) => a.screen.depth - b.screen.depth);
+        for (const item of projected) {
+          const color = item.point.label === 1 ? "#60a5fa" : "#fb923c";
+          const radius = clamp(item.screen.scale * 0.027, 3.4, 6.4);
+          ctx.beginPath();
+          ctx.arc(item.screen.x, item.screen.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 11;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+      }
+
+      function drawAxes(basis) {
+        const d = domain * 1.12;
+        const axisColor = "rgba(148, 163, 184, 0.38)";
+        drawLine3D({ x: -d, y: 0, z: 0 }, { x: d, y: 0, z: 0 }, basis, axisColor, 0.8);
+        drawLine3D({ x: 0, y: -d, z: 0 }, { x: 0, y: d, z: 0 }, basis, axisColor, 0.8);
+        drawLabel("x₁", { x: d, y: 0, z: 0 }, basis, "#8291a7");
+        drawLabel("x₂", { x: 0, y: d, z: 0 }, basis, "#8291a7");
+        const zAlpha = smoothstep(0.08, 0.5, state.fold);
+        if (zAlpha > 0) {
+          drawLine3D({ x: -d, y: -d, z: -1.25 }, { x: -d, y: -d, z: 1.25 }, basis, `rgba(94, 234, 212, ${zAlpha * 0.5})`, 1);
+          drawLabel("learned score z", { x: -d, y: -d, z: 1.25 }, basis, `rgba(94, 234, 212, ${zAlpha * 0.9})`);
+        }
+      }
+
+      function draw() {
+        if (!view.width || !view.height) return;
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.clearRect(0, 0, view.width, view.height);
+        const basis = cameraBasis();
+        drawSurface(basis);
+        drawPlane(basis);
+        drawContour(basis);
+        drawAxes(basis);
+        drawPoints(basis);
+      }
+
+      function updateAccuracy() {
+        const correct = data.reduce((sum, point) => sum + ((point.score >= 0 ? 1 : 0) === point.label ? 1 : 0), 0);
+        const accuracy = 100 * correct / data.length;
+        accuracyOutput.textContent = `${accuracy.toFixed(1).replace(".0", "")}%`;
+      }
+
+      function updateFoldUI() {
+        const percentage = Math.round(state.fold * 100);
+        foldInput.value = String(Math.round(state.fold * 1000));
+        foldInput.style.setProperty("--range-progress", `${percentage}%`);
+        foldInput.setAttribute("aria-valuetext", `${percentage} percent folded`);
+        foldValue.textContent = `${percentage}%`;
+        viewBadge.textContent = state.fold < 0.05 ? "ORIGINAL SPACE · 2D" : state.fold < 0.94 ? "LEARNED TRANSFORMATION · 3D" : "FOLDED SPACE · 3D";
+
+        if (state.playing) {
+          playLabel.textContent = "Pause";
+          playIcon.textContent = "Ⅱ";
+          playButton.setAttribute("aria-label", "Pause folding animation");
+        } else {
+          playLabel.textContent = state.fold >= 0.999 ? "Replay folding" : state.fold > 0.001 ? "Resume folding" : "Play folding";
+          playIcon.textContent = "▶";
+          playButton.setAttribute("aria-label", state.fold >= 0.999 ? "Replay folding animation" : "Play folding animation");
+        }
+
+        const nextStep = state.fold < 0.18 ? 0 : state.fold < 0.9 ? 1 : 2;
+        if (nextStep !== currentStep) {
+          currentStep = nextStep;
+          const step = steps[currentStep];
+          stepKicker.textContent = step.kicker;
+          stepTitle.textContent = step.title;
+          stepDescription.textContent = step.description;
+          equationNote.textContent = currentStep === 2 ? "Decision plane: z = 0. The gold curve is where this plane intersects the folded surface." : "Height represents f(x). Its sign determines which side of the plane each point occupies.";
+          stageButtons.forEach((button, index) => {
+            const active = index === currentStep;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+          });
+        }
+      }
+
+      function animateTo(target, duration = 2800) {
+        userInteracted = true;
+        if (reducedMotion || duration === 0) {
+          state.animation = null;
+          state.playing = false;
+          state.fold = target;
+          updateFoldUI();
+          return;
+        }
+        state.animation = { from: state.fold, to: target, start: performance.now(), duration: Math.max(250, duration * Math.abs(target - state.fold)) };
+        state.playing = true;
+        updateFoldUI();
+      }
+
+      function togglePlay() {
+        userInteracted = true;
+        if (state.playing) {
+          state.animation = null;
+          state.playing = false;
+          updateFoldUI();
+          return;
+        }
+        if (state.fold >= 0.999) state.fold = 0;
+        animateTo(1, 3400);
+      }
+
+      function resetView() {
+        state.yaw = -0.72;
+        state.pitch = 0.72;
+        state.zoom = 1;
+      }
+
+      function resizeCanvas() {
+        const rect = wrap.getBoundingClientRect();
+        view.width = rect.width;
+        view.height = rect.height;
+        view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(rect.width * view.dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * view.dpr));
+        draw();
+      }
+
+      function frame(now) {
+        const delta = Math.min((now - state.lastTime) / 1000, 0.05);
+        state.lastTime = now;
+        if (state.animation) {
+          const animation = state.animation;
+          const progress = clamp((now - animation.start) / animation.duration, 0, 1);
+          const eased = progress * progress * (3 - 2 * progress);
+          state.fold = animation.from + (animation.to - animation.from) * eased;
+          if (progress >= 1) {
+            state.fold = animation.to;
+            state.animation = null;
+            state.playing = false;
+          }
+          updateFoldUI();
+        }
+        if (state.autoRotate && !state.drag) state.yaw += delta * 0.2;
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      playButton.addEventListener("click", togglePlay);
+      document.getElementById("reset-view").addEventListener("click", () => {
+        userInteracted = true;
+        resetView();
+      });
+      foldInput.addEventListener("input", () => {
+        userInteracted = true;
+        state.animation = null;
+        state.playing = false;
+        state.fold = Number(foldInput.value) / 1000;
+        updateFoldUI();
+      });
+      stageButtons.forEach(button => {
+        button.addEventListener("click", () => {
+          const targets = [0, 0.58, 1];
+          animateTo(targets[Number(button.dataset.stage)], 2500);
+        });
+      });
+      planeToggle.addEventListener("change", () => { userInteracted = true; });
+      boundaryToggle.addEventListener("change", () => { userInteracted = true; });
+      rotateToggle.addEventListener("change", () => {
+        userInteracted = true;
+        state.autoRotate = rotateToggle.checked;
+      });
+      document.getElementById("resample").addEventListener("click", () => {
+        userInteracted = true;
+        dataSeed += 101;
+        data = makeData(dataSeed);
+        updateAccuracy();
+      });
+
+      canvas.addEventListener("pointerdown", event => {
+        userInteracted = true;
+        state.drag = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.classList.add("dragging");
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (!state.drag) return;
+        const dx = event.clientX - state.drag.x;
+        const dy = event.clientY - state.drag.y;
+        state.yaw -= dx * 0.006;
+        state.pitch = clamp(state.pitch + dy * 0.005, -1.15, 1.25);
+        state.drag = { x: event.clientX, y: event.clientY };
+      });
+      const endDrag = event => {
+        if (!state.drag) return;
+        state.drag = null;
+        canvas.classList.remove("dragging");
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+      canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        userInteracted = true;
+        state.zoom = clamp(state.zoom * Math.exp(-event.deltaY * 0.001), 0.65, 1.8);
+      }, { passive: false });
+
+      document.addEventListener("keydown", event => {
+        const tag = document.activeElement ? document.activeElement.tagName : "";
+        if (["INPUT", "BUTTON", "SUMMARY"].includes(tag)) return;
+        if (event.code === "Space") {
+          event.preventDefault();
+          togglePlay();
+        }
+        if (event.key.toLowerCase() === "r") resetView();
+      });
+
+      data = makeData(dataSeed);
+      updateAccuracy();
+      updateFoldUI();
+      new ResizeObserver(resizeCanvas).observe(wrap);
+      resizeCanvas();
+      requestAnimationFrame(frame);
+
+      if (!reducedMotion) {
+        setTimeout(() => {
+          if (!userInteracted && state.fold === 0) animateTo(1, 4300);
+        }, 750);
+      }
+    })();
+  </script>
+</body>
+</html>
